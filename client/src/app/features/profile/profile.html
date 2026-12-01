@@ -26,6 +26,25 @@
       <p class="profile-email">{{ u.email }}</p>
     </div>
 
+    @if (authService.isAdmin()) {
+      <div class="settings-section" id="profile-admin-shortcut">
+        <div class="setting-card card" style="border: 1px solid rgba(139, 92, 246, 0.35);">
+          <div class="setting-header" style="justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <span class="setting-icon">🛡️</span>
+              <div class="setting-info">
+                <span class="setting-label">פאנל ניהול משתמשים (מנהל בלבד)</span>
+                <span class="setting-value" style="font-size: 0.85rem; font-weight: 500;">חיפוש משתמשים, רצפים, ארוחות, התחברות אחרונה ובקשות AI</span>
+              </div>
+            </div>
+            <a routerLink="/admin" class="btn btn-primary btn-sm" style="text-decoration: none;">
+              פתח פאנל ניהול
+            </a>
+          </div>
+        </div>
+      </div>
+    }
+
     <!-- Settings -->
     <div class="settings-section">
       <div class="setting-card card">
