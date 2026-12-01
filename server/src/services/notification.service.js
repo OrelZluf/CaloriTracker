@@ -1,6 +1,5 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
-const webpush = require('web-push');
 const User = require('../models/User');
 const Meal = require('../models/Meal');
 const Notification = require('../models/Notification');
@@ -9,7 +8,20 @@ const { calculateUserStreaks } = require('./admin.service');
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+let webpushClient = null;
 let vapidConfiguredForKeys = null;
+
+function getWebPush() {
+  if (!webpushClient) {
+    try {
+      webpushClient = require('web-push');
+    } catch (err) {
+      console.warn('web-push could not be loaded; falling back to in-app notifications only:', err.message);
+      return null;
+    }
+  }
+  return webpushClient;
+}
 
 function getVapidConfig() {
   const publicKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
@@ -25,14 +37,17 @@ function getVapidConfig() {
 
 function ensureWebPushConfigured() {
   const cfg = getVapidConfig();
-  if (!cfg.configured) return false;
+  if (!cfg.configured) return null;
+
+  const wp = getWebPush();
+  if (!wp) return null;
 
   const keySig = `${cfg.publicKey}:${cfg.privateKey}:${cfg.subject}`;
   if (vapidConfiguredForKeys !== keySig) {
-    webpush.setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey);
+    wp.setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey);
     vapidConfiguredForKeys = keySig;
   }
-  return true;
+  return wp;
 }
 
 function sanitizeActionUrl(rawUrl, fallback = '/add-meal') {
@@ -166,12 +181,13 @@ async function deliverNotificationToUsers({
 
   await Notification.insertMany(docsToInsert);
 
-  const pushConfigured = ensureWebPushConfigured();
+  const webpush = ensureWebPushConfigured();
+  const pushConfigured = Boolean(webpush);
   let pushAttempted = 0;
   let pushSent = 0;
   let pushFailed = 0;
 
-  if (pushConfigured) {
+  if (webpush) {
     const subscriptions = await PushSubscription.find({ user_id: { $in: uniqueIds } }).lean();
     pushAttempted = subscriptions.length;
 
