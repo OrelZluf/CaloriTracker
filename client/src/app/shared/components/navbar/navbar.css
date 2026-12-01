@@ -34,6 +34,13 @@
   background: rgba(16,185,129,0.1) !important;
 }
 .nav-icon { font-size: 1rem; }
+.admin-nav-link {
+  color: #a78bfa;
+}
+.admin-nav-link:hover {
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.12);
+}
 
 .add-btn {
   background: rgba(16, 185, 129, 0.1);

@@ -15,5 +15,7 @@ export interface User {
   water_glass_ml?: number | null;
   water_bottle_ml?: number | null;
   apple_watch_token?: string | null;
+  last_login_at?: string | null;
+  last_active_at?: string | null;
   created_at: string;
 }
