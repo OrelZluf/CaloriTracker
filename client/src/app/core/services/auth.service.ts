@@ -6,8 +6,10 @@ import { environment } from '../../../environments/environment';
 import { tap } from 'rxjs/operators';
 import { LocalCacheService } from './local-cache.service';
 
+export const ADMIN_EMAIL = 'orelz16@gmail.com';
+
 export interface User {
-  id: number;
+  id: number | string;
   google_id?: string;
   email: string;
   name: string;
@@ -23,6 +25,8 @@ export interface User {
   water_glass_ml?: number | null;
   water_bottle_ml?: number | null;
   apple_watch_token?: string | null;
+  last_login_at?: string | null;
+  last_active_at?: string | null;
   created_at: string;
 }
 
@@ -58,6 +62,9 @@ export class AuthService {
   readonly error = this._error.asReadonly();
   readonly isAuthenticated = computed(() => !!this._token());
   readonly username = computed(() => this._user()?.name ?? '');
+  readonly isAdmin = computed(
+    () => (this._user()?.email ?? '').trim().toLowerCase() === ADMIN_EMAIL
+  );
 
   constructor() {
     this.loadFromStorage();

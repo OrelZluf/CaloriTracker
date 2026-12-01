@@ -21,6 +21,12 @@
           </a>
         }
       }
+      @if (authService.isAdmin()) {
+        <a routerLink="/admin" routerLinkActive="nav-active" class="nav-link admin-nav-link" id="navbar-admin-link">
+          <span class="nav-icon">🛡️</span>
+          <span>ניהול</span>
+        </a>
+      }
     </div>
 
     <!-- User -->
