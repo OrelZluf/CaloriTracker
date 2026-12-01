@@ -1,0 +1,512 @@
+<div class="admin-panel fade-in">
+  <!-- ========================== -->
+  <!-- USER DIRECTORY VIEW        -->
+  <!-- ========================== -->
+  @if (!selectedUserId()) {
+    <header class="admin-header">
+      <div class="admin-header-text">
+        <span class="admin-badge">🛡️ אזור מנהל בלבד</span>
+        <h1 class="page-title">ניהול משתמשים ושימוש ב-AI</h1>
+        <p class="admin-subtitle">צפייה בכל המשתמשים הרשומים, חיפוש, רצפים, ארוחות, התחברות אחרונה ובקשות למודל AI</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm refresh-btn"
+        id="admin-refresh-btn"
+        [disabled]="isLoadingList()"
+        (click)="loadUsers()"
+      >
+        <span>🔄</span>
+        <span>רענן</span>
+      </button>
+    </header>
+
+    <!-- Overview KPI Cards -->
+    @if (overview(); as ov) {
+      <section class="kpi-grid" id="admin-overview-kpis">
+        <div class="kpi-card card">
+          <div class="kpi-icon kpi-emerald">👥</div>
+          <div class="kpi-content">
+            <span class="kpi-label">משתמשים רשומים</span>
+            <span class="kpi-value">{{ ov.total_users }}</span>
+          </div>
+        </div>
+        <div class="kpi-card card">
+          <div class="kpi-icon kpi-blue">🟢</div>
+          <div class="kpi-content">
+            <span class="kpi-label">פעילים ב-7 ימים</span>
+            <span class="kpi-value">{{ ov.active_last_7_days }}</span>
+          </div>
+        </div>
+        <div class="kpi-card card">
+          <div class="kpi-icon kpi-orange">🍽️</div>
+          <div class="kpi-content">
+            <span class="kpi-label">סה״כ ארוחות</span>
+            <span class="kpi-value">{{ ov.total_meals }}</span>
+          </div>
+        </div>
+        <div class="kpi-card card">
+          <div class="kpi-icon kpi-purple">🤖</div>
+          <div class="kpi-content">
+            <span class="kpi-label">בקשות AI מתועדות</span>
+            <span class="kpi-value">{{ ov.total_ai_requests }}</span>
+            <span class="kpi-sub">30 ימים אחרונים: {{ ov.ai_requests_last_30_days }}</span>
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- Search & Sort Controls -->
+    <section class="controls-bar card">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input
+          type="text"
+          id="admin-user-search"
+          class="input-field search-input"
+          placeholder="חפש משתמש לפי שם או אימייל..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="onSearchChange($event)"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            class="clear-search-btn"
+            title="נקה חיפוש"
+            (click)="clearSearch()"
+          >
+            ✕
+          </button>
+        }
+      </div>
+
+      <div class="sort-box">
+        <label for="admin-sort-select" class="sort-label">מיון לפי:</label>
+        <select
+          id="admin-sort-select"
+          class="input-field sort-select"
+          [ngModel]="sortBy()"
+          (ngModelChange)="onSortChange($event)"
+        >
+          @for (opt of sortOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+    </section>
+
+    <!-- Error banner -->
+    @if (listError()) {
+      <div class="error-banner card">
+        <span>⚠️ {{ listError() }}</span>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="loadUsers()">נסה שוב</button>
+      </div>
+    }
+
+    <!-- Loading Skeleton -->
+    @if (isLoadingList()) {
+      <div class="users-loading">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="user-row-skeleton card"></div>
+        }
+      </div>
+    } @else if (users().length === 0) {
+      <div class="empty-state card">
+        <span class="empty-emoji">🔎</span>
+        <h3>לא נמצאו משתמשים</h3>
+        <p>נסה לחפש שם או כתובת אימייל אחרים.</p>
+      </div>
+    } @else {
+      <div class="results-meta">
+        <span>מציג {{ users().length }} מתוך {{ pagination().total }} משתמשים</span>
+      </div>
+
+      <!-- Users List -->
+      <section class="users-list" id="admin-users-list">
+        @for (u of users(); track u.id) {
+          <article class="user-card card" (click)="selectUser(u)">
+            <div class="user-main">
+              @if (u.avatar_url) {
+                <img [src]="u.avatar_url" [alt]="u.name" class="user-avatar" />
+              } @else {
+                <div class="user-avatar-placeholder">{{ u.name.charAt(0) }}</div>
+              }
+              <div class="user-identity">
+                <div class="user-name-row">
+                  <h3 class="user-name">{{ u.name }}</h3>
+                  <span class="join-date">הצטרף {{ formatDateOnly(u.created_at) }}</span>
+                </div>
+                <p class="user-email">{{ u.email }}</p>
+                <div class="user-login-meta">
+                  <span class="meta-item" [title]="formatDateTime(u.last_login_at)">
+                    🔑 התחברות אחרונה:
+                    <strong>{{ u.last_login_at ? formatRelativeTime(u.last_login_at) : 'טרם תועדה' }}</strong>
+                  </span>
+                  @if (u.last_seen_at) {
+                    <span class="meta-dot">•</span>
+                    <span class="meta-item" [title]="formatDateTime(u.last_seen_at)">
+                      🕒 פעילות אחרונה:
+                      <strong>{{ formatRelativeTime(u.last_seen_at) }}</strong>
+                    </span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="user-metrics">
+              <div class="metric-pill pill-streak" [title]="'רצף שיא: ' + u.longest_streak + ' ימים'">
+                <span class="pill-icon">🔥</span>
+                <span class="pill-val">{{ u.current_streak }}</span>
+                <span class="pill-lbl">רצף</span>
+              </div>
+              <div class="metric-pill pill-meals">
+                <span class="pill-icon">🍽️</span>
+                <span class="pill-val">{{ u.meals_count }}</span>
+                <span class="pill-lbl">ארוחות</span>
+              </div>
+              <div
+                class="metric-pill pill-ai"
+                [title]="'בקשות AI מתועדות: ' + u.ai_requests_total + ' (הערכה היסטורית: ' + u.estimated_historical_ai_calls + ')'"
+              >
+                <span class="pill-icon">🤖</span>
+                <span class="pill-val">{{ u.ai_requests_total }}</span>
+                <span class="pill-lbl">AI</span>
+              </div>
+              <span class="row-arrow" aria-hidden="true">←</span>
+            </div>
+          </article>
+        }
+      </section>
+
+      <!-- Pagination -->
+      @if (pagination().total_pages > 1) {
+        <div class="pagination-bar">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="currentPage() <= 1"
+            (click)="goToPage(currentPage() - 1)"
+          >
+            הקודם
+          </button>
+          <span class="page-indicator">עמוד {{ currentPage() }} מתוך {{ pagination().total_pages }}</span>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="currentPage() >= pagination().total_pages"
+            (click)="goToPage(currentPage() + 1)"
+          >
+            הבא
+          </button>
+        </div>
+      }
+    }
+  } @else {
+    <!-- ========================== -->
+    <!-- USER DETAIL VIEW           -->
+    <!-- ========================== -->
+    <div class="detail-topbar">
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm back-btn"
+        id="admin-back-btn"
+        (click)="backToList()"
+      >
+        <span>→</span>
+        <span>חזרה לרשימת המשתמשים</span>
+      </button>
+
+      @if (selectedUserId(); as uid) {
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          [disabled]="isLoadingDetail()"
+          (click)="loadUserDetail(uid)"
+        >
+          🔄 רענן נתונים
+        </button>
+      }
+    </div>
+
+    @if (isLoadingDetail()) {
+      <div class="detail-loading card">
+        <div class="spinner"></div>
+        <p>טוען נתוני משתמש...</p>
+      </div>
+    } @else if (detailError()) {
+      <div class="error-banner card">
+        <span>⚠️ {{ detailError() }}</span>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="backToList()">חזור</button>
+      </div>
+    } @else if (userDetail(); as detail) {
+      <!-- Profile Summary Card -->
+      <section class="detail-profile card" id="admin-user-detail-header">
+        <div class="detail-profile-top">
+          @if (detail.user.avatar_url) {
+            <img [src]="detail.user.avatar_url" [alt]="detail.user.name" class="detail-avatar" />
+          } @else {
+            <div class="detail-avatar-placeholder">{{ detail.user.name.charAt(0) }}</div>
+          }
+          <div class="detail-identity">
+            <div class="detail-name-line">
+              <h2>{{ detail.user.name }}</h2>
+              @if (detail.user.apple_watch_connected) {
+                <span class="watch-badge">⌚ Apple Watch מחובר</span>
+              }
+            </div>
+            <p class="detail-email">{{ detail.user.email }}</p>
+            <div class="detail-timestamps">
+              <span>📅 נרשם: <strong>{{ formatDateTime(detail.user.created_at) }}</strong></span>
+              <span>🔑 התחברות אחרונה: <strong>{{ detail.user.last_login_at ? formatDateTime(detail.user.last_login_at) : 'טרם תועדה' }}</strong></span>
+              <span>🕒 פעילות אחרונה: <strong>{{ detail.user.last_seen_at ? formatDateTime(detail.user.last_seen_at) : 'אין פעילות' }}</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="profile-specs-grid">
+          <div class="spec-item">
+            <span class="spec-label">יעד קלוריות</span>
+            <span class="spec-value">{{ detail.user.daily_calorie_goal }} קל׳</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">משקל</span>
+            <span class="spec-value">{{ detail.user.weight_kg ? detail.user.weight_kg + ' ק"ג' : '-' }}</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">גובה</span>
+            <span class="spec-value">{{ detail.user.height_cm ? detail.user.height_cm + ' ס"מ' : '-' }}</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">גיל / מין</span>
+            <span class="spec-value">
+              {{ detail.user.age ?? '-' }} /
+              {{ detail.user.gender === 'female' ? 'נקבה' : detail.user.gender === 'male' ? 'זכר' : '-' }}
+            </span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">ממוצע יומי (7 ימים)</span>
+            <span class="spec-value">{{ detail.stats.avg_daily_calories_7d }} קל׳</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Streak & Activity Stats Grid -->
+      <section class="detail-stats-grid">
+        <div class="stat-tile card">
+          <span class="tile-emoji">🔥</span>
+          <span class="tile-value">{{ detail.stats.current_streak }} ימים</span>
+          <span class="tile-label">רצף נוכחי (Streak)</span>
+          <span class="tile-sub">רצף שיא: {{ detail.stats.longest_streak }} ימים</span>
+        </div>
+
+        <div class="stat-tile card">
+          <span class="tile-emoji">🍽️</span>
+          <span class="tile-value">{{ detail.stats.total_meals }}</span>
+          <span class="tile-label">סה״כ ארוחות</span>
+          <span class="tile-sub">7 ימים: {{ detail.stats.meals_last_7_days }} • 30 ימים: {{ detail.stats.meals_last_30_days }}</span>
+        </div>
+
+        <div class="stat-tile card">
+          <span class="tile-emoji">🏃</span>
+          <span class="tile-value">{{ detail.stats.total_activities }}</span>
+          <span class="tile-label">פעילויות גופניות</span>
+          <span class="tile-sub">נשרפו: {{ detail.stats.total_calories_burned }} קל׳</span>
+        </div>
+
+        <div class="stat-tile card">
+          <span class="tile-emoji">🤖</span>
+          <span class="tile-value">{{ detail.ai_usage.total_requests }}</span>
+          <span class="tile-label">בקשות AI מתועדות</span>
+          <span class="tile-sub">7 ימים: {{ detail.ai_usage.last_7_days }} • 30 ימים: {{ detail.ai_usage.last_30_days }}</span>
+        </div>
+      </section>
+
+      <!-- AI Model Usage Breakdown Card -->
+      <section class="ai-usage-card card" id="admin-ai-usage-section">
+        <div class="section-head">
+          <div>
+            <h3>🤖 פירוט בקשות למודל AI</h3>
+            <p class="section-desc">
+              מעקב בזמן אמת אחר כל קריאות ה-AI של המשתמש (התייעצות מה לאכול, ניתוח תמונה/טקסט למרכיבים, תוויות ותובנות)
+            </p>
+          </div>
+          @if (detail.ai_usage.last_request_at) {
+            <span class="last-ai-badge">
+              בקשה אחרונה: {{ formatRelativeTime(detail.ai_usage.last_request_at) }}
+            </span>
+          }
+        </div>
+
+        <div class="ai-bars-list">
+          @for (row of aiBreakdownRows(); track row.type) {
+            <div class="ai-bar-row">
+              <div class="ai-bar-header">
+                <span class="ai-bar-name">{{ row.icon }} {{ row.label }}</span>
+                <span class="ai-bar-count">{{ row.count }}</span>
+              </div>
+              <div class="ai-bar-track">
+                <div
+                  class="ai-bar-fill"
+                  [style.width.%]="row.percent"
+                  [style.background]="row.color"
+                ></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="ai-footer-meta">
+          <div class="ai-status-pills">
+            <span class="status-pill status-success">✅ הצלחה: {{ detail.ai_usage.by_status.success }}</span>
+            <span class="status-pill status-fallback">⚡ גיבוי: {{ detail.ai_usage.by_status.fallback }}</span>
+            <span class="status-pill status-error">❌ שגיאות: {{ detail.ai_usage.by_status.error }}</span>
+          </div>
+
+          <div class="historical-note">
+            <span>
+              📊 הערכה היסטורית (מארוחות ופעילויות שנשמרו בעבר לפני תחילת המעקב):
+              <strong>{{ detail.ai_usage.estimated_historical_ai_calls }}</strong>
+              (תמונה: {{ detail.stats.meals_by_input_method.image }}, טקסט: {{ detail.stats.meals_by_input_method.text }}, תווית: {{ detail.stats.meals_by_input_method.label }}, תובנות: {{ detail.stats.total_insights }})
+            </span>
+          </div>
+        </div>
+
+        @if (detail.ai_usage.recent_requests.length > 0) {
+          <div class="recent-ai-toggle-row">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              (click)="showRecentAiLogs.set(!showRecentAiLogs())"
+            >
+              {{ showRecentAiLogs() ? 'הסתר יומן בקשות AI אחרונות ▲' : 'הצג יומן ' + detail.ai_usage.recent_requests.length + ' בקשות AI אחרונות ▼' }}
+            </button>
+          </div>
+
+          @if (showRecentAiLogs()) {
+            <div class="recent-ai-list">
+              @for (log of detail.ai_usage.recent_requests; track log.id) {
+                <div class="ai-log-item">
+                  <span class="ai-log-type">{{ getAiTypeLabel(log.request_type) }}</span>
+                  <span class="ai-log-model">{{ log.model }}</span>
+                  <span
+                    class="ai-log-status"
+                    [class.status-ok]="log.status === 'success'"
+                    [class.status-warn]="log.status === 'fallback'"
+                    [class.status-err]="log.status === 'error'"
+                  >
+                    {{ getAiStatusLabel(log.status) }}
+                  </span>
+                  <span class="ai-log-time">{{ formatDateTime(log.created_at) }}</span>
+                </div>
+              }
+            </div>
+          }
+        }
+      </section>
+
+      <!-- User Meals Section -->
+      <section class="meals-section card" id="admin-user-meals-section">
+        <div class="meals-section-header">
+          <div>
+            <h3>🍽️ ארוחות המשתמש ({{ detail.meals_pagination.total }})</h3>
+            <p class="section-desc">לחץ על כל ארוחה כדי לצפות ברשימת המרכיבים והערכים התזונתיים</p>
+          </div>
+
+          <div class="meals-date-filter">
+            <input
+              type="date"
+              class="input-field date-input"
+              aria-label="סנן ארוחות לפי תאריך"
+              [ngModel]="mealsDateFilter()"
+              (ngModelChange)="onMealsDateFilterChange($event)"
+            />
+            @if (mealsDateFilter()) {
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="clearMealsDateFilter()"
+              >
+                נקה
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (detail.meals.length === 0) {
+          <div class="empty-meals">
+            <span>🍽️</span>
+            <p>אין ארוחות להצגה{{ mealsDateFilter() ? ' בתאריך שנבחר' : ' עבור משתמש זה' }}.</p>
+          </div>
+        } @else {
+          <div class="meals-list">
+            @for (meal of detail.meals; track meal.id) {
+              <div class="meal-item" [class.meal-expanded]="isMealExpanded(meal)">
+                <div class="meal-row-main" (click)="toggleMealIngredients(meal)">
+                  <div class="meal-info">
+                    <div class="meal-title-line">
+                      <span class="meal-title">{{ meal.title }}</span>
+                      <span class="meal-type-chip">{{ getMealTypeLabel(meal.meal_type) }}</span>
+                      <span class="meal-method-chip">{{ getInputMethodLabel(meal.input_method) }}</span>
+                    </div>
+                    <div class="meal-sub-line">
+                      <span>{{ formatDateTime(meal.created_at) }}</span>
+                      <span class="macro-inline">
+                        ח׳ {{ meal.total_protein | number:'1.0-0' }}g •
+                        פ׳ {{ meal.total_carbs | number:'1.0-0' }}g •
+                        ש׳ {{ meal.total_fat | number:'1.0-0' }}g
+                      </span>
+                    </div>
+                  </div>
+                  <div class="meal-cal-side">
+                    <span class="meal-calories">{{ meal.total_calories | number:'1.0-0' }}</span>
+                    <span class="meal-cal-unit">קל׳</span>
+                    <span class="expand-chevron">{{ isMealExpanded(meal) ? '▲' : '▼' }}</span>
+                  </div>
+                </div>
+
+                @if (isMealExpanded(meal)) {
+                  <div class="meal-ingredients-box">
+                    @if (meal.raw_input) {
+                      <div class="raw-input-note">
+                        <strong>קלט מקורי:</strong> {{ meal.raw_input }}
+                      </div>
+                    }
+                    @if (meal.ingredients && meal.ingredients.length > 0) {
+                      <div class="ingredients-table">
+                        @for (ing of meal.ingredients; track $index) {
+                          <div class="ingredient-row">
+                            <span class="ing-name">{{ ing.name }}</span>
+                            <span class="ing-grams">{{ ing.estimated_grams }} גר׳</span>
+                            <span class="ing-macros">
+                              ח׳ {{ ing.protein_grams }}g | פ׳ {{ ing.carbs_grams }}g | ש׳ {{ ing.fat_grams }}g
+                            </span>
+                            <span class="ing-cal">{{ ing.calories }} קל׳</span>
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <p class="no-ingredients-text">אין פירוט מרכיבים לארוחה זו.</p>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          @if (detail.meals_pagination.page < detail.meals_pagination.total_pages) {
+            <div class="load-more-row">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                [disabled]="isLoadingMoreMeals()"
+                (click)="loadMoreMeals()"
+              >
+                {{ isLoadingMoreMeals() ? 'טוען...' : 'טען ארוחות נוספות' }}
+              </button>
+            </div>
+          }
+        }
+      </section>
+    }
+  }
+</div>
