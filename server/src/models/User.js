@@ -63,6 +63,14 @@ const userSchema = new mongoose.Schema({
   apple_watch_token: {
     type: String,
     default: null
+  },
+  last_login_at: {
+    type: Date,
+    default: null
+  },
+  last_active_at: {
+    type: Date,
+    default: null
   }
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }

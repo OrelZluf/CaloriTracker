@@ -1,5 +1,13 @@
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const User = require('../models/User');
+
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'orelz16@gmail.com').trim().toLowerCase();
+const ACTIVE_THROTTLE_MS = 5 * 60 * 1000; // 5 minutes
+
+function isAdminEmail(email) {
+  return typeof email === 'string' && email.trim().toLowerCase() === ADMIN_EMAIL;
+}
 
 /**
  * JWT authentication middleware.
@@ -38,6 +46,17 @@ async function requireAuth(req, res, next) {
       });
     }
 
+    // Track last_active_at non-blockingly (throttled to every 5 minutes) when DB is connected
+    if (mongoose.connection.readyState === 1 && user._id) {
+      const now = Date.now();
+      const lastActiveMs = user.last_active_at ? new Date(user.last_active_at).getTime() : 0;
+      if (!lastActiveMs || now - lastActiveMs > ACTIVE_THROTTLE_MS) {
+        const nowDate = new Date(now);
+        user.last_active_at = nowDate;
+        User.updateOne({ _id: user._id }, { $set: { last_active_at: nowDate } }).catch(() => {});
+      }
+    }
+
     req.user = user;
     next();
   } catch (error) {
@@ -70,4 +89,18 @@ async function requireAuth(req, res, next) {
   }
 }
 
-module.exports = { requireAuth };
+/**
+ * Admin authorization middleware.
+ * Must be used after requireAuth. Restricts access strictly to ADMIN_EMAIL.
+ */
+function requireAdmin(req, res, next) {
+  if (!req.user || !isAdminEmail(req.user.email)) {
+    return res.status(403).json({
+      success: false,
+      message: 'אין לך הרשאת מנהל לצפייה בנתונים אלו.'
+    });
+  }
+  next();
+}
+
+module.exports = { requireAuth, requireAdmin, isAdminEmail, ADMIN_EMAIL };

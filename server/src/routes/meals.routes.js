@@ -8,6 +8,7 @@ const {
   analyzeNutritionLabelImage,
   lookupBarcodeProduct
 } = require('../services/ai.service');
+const { logAiRequest } = require('../services/ai-usage.service');
 const Meal = require('../models/Meal');
 
 /**
@@ -62,6 +63,7 @@ router.post('/analyze-label', requireAuth, upload.single('image'), compressImage
     }
 
     const analysis = await analyzeNutritionLabelImage(req.file.path);
+    await logAiRequest({ userId: req.user._id, requestType: 'nutrition_label', status: 'success' });
 
     res.json({
       success: true,
@@ -73,6 +75,7 @@ router.post('/analyze-label', requireAuth, upload.single('image'), compressImage
     });
   } catch (error) {
     console.error('Analyze nutrition label error:', error);
+    await logAiRequest({ userId: req.user._id, requestType: 'nutrition_label', status: 'error' });
     res.status(500).json({
       success: false,
       message: 'שגיאה בניתוח התווית התזונתית. אנא נסה שוב.'
@@ -94,6 +97,7 @@ router.post('/analyze-image', requireAuth, upload.single('image'), compressImage
     }
 
     const analysis = await analyzeMealImage(req.file.path);
+    await logAiRequest({ userId: req.user._id, requestType: 'meal_image', status: 'success' });
 
     res.json({
       success: true,
@@ -105,6 +109,7 @@ router.post('/analyze-image', requireAuth, upload.single('image'), compressImage
     });
   } catch (error) {
     console.error('Analyze image error:', error);
+    await logAiRequest({ userId: req.user._id, requestType: 'meal_image', status: 'error' });
     res.status(500).json({
       success: false,
       message: 'שגיאה בניתוח התמונה. אנא נסה שוב.'
@@ -128,6 +133,12 @@ router.post('/analyze-text', requireAuth, async (req, res) => {
     }
 
     const analysis = await analyzeMealText(description.trim());
+    await logAiRequest({
+      userId: req.user._id,
+      requestType: 'meal_text',
+      status: 'success',
+      metadata: { text_length: description.trim().length }
+    });
 
     res.json({
       success: true,
@@ -138,6 +149,7 @@ router.post('/analyze-text', requireAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Analyze text error:', error);
+    await logAiRequest({ userId: req.user._id, requestType: 'meal_text', status: 'error' });
     res.status(500).json({
       success: false,
       message: 'שגיאה בניתוח תיאור הארוחה. אנא נסה שוב.'

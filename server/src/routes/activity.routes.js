@@ -4,6 +4,7 @@ const Activity = require('../models/Activity');
 const User = require('../models/User');
 const { requireAuth } = require('../middleware/auth.middleware');
 const { analyzeActivityText } = require('../services/ai.service');
+const { logAiRequest } = require('../services/ai-usage.service');
 
 // All activity routes require authentication
 router.use(requireAuth);
@@ -22,6 +23,7 @@ router.post('/analyze-text', async (req, res) => {
     }
 
     const analysis = await analyzeActivityText(description);
+    await logAiRequest({ userId: req.user._id, requestType: 'activity_text', status: 'success' });
 
     res.json({
       success: true,
@@ -29,6 +31,7 @@ router.post('/analyze-text', async (req, res) => {
     });
   } catch (error) {
     console.error('Text activity analysis error:', error);
+    await logAiRequest({ userId: req.user._id, requestType: 'activity_text', status: 'error' });
     res.status(500).json({ success: false, message: 'שגיאה בניתוח הפעילות' });
   }
 });

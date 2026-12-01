@@ -4,6 +4,7 @@ const { requireAuth } = require('../middleware/auth.middleware');
 const Meal = require('../models/Meal');
 const Activity = require('../models/Activity');
 const { chatNutritionAdvisor } = require('../services/ai.service');
+const { logAiRequest } = require('../services/ai-usage.service');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -84,6 +85,12 @@ router.post('/chat', requireAuth, async (req, res) => {
     };
 
     const advice = await chatNutritionAdvisor(rawMessage, history, context);
+    await logAiRequest({
+      userId: req.user._id,
+      requestType: 'nutrition_advisor',
+      status: advice.used_fallback ? 'fallback' : 'success',
+      metadata: { date: dateStr }
+    });
 
     res.json({
       success: true,
@@ -104,6 +111,7 @@ router.post('/chat', requireAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Nutrition advisor chat error:', error);
+    await logAiRequest({ userId: req.user._id, requestType: 'nutrition_advisor', status: 'error' });
     res.status(500).json({
       success: false,
       message: 'שגיאה בקבלת המלצת תזונה. אנא נסה שוב.'
