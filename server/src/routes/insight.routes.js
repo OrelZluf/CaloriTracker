@@ -6,6 +6,7 @@ const Meal = require('../models/Meal');
 const Activity = require('../models/Activity');
 const User = require('../models/User');
 const { generateDailyInsight } = require('../services/ai.service');
+const { logAiRequest } = require('../services/ai-usage.service');
 
 // Format date as YYYY-MM-DD
 function formatDate(date) {
@@ -25,7 +26,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * Returns null when the user logged nothing on that day.
  */
 async function getOrCreateInsight(user, dateStr) {
-  const userId = user.id;
+  const userId = user._id || user.id;
 
   // 1. Check if insight already exists
   let insight = await DailyInsight.findOne({ user_id: userId, date: dateStr });
@@ -50,7 +51,24 @@ async function getOrCreateInsight(user, dateStr) {
   if (meals.length === 0 && activities.length === 0) return null;
 
   // 3. Generate insight from AI
-  const aiInsight = await generateDailyInsight(meals, activities, user);
+  let aiInsight;
+  try {
+    aiInsight = await generateDailyInsight(meals, activities, user);
+    await logAiRequest({
+      userId,
+      requestType: 'daily_insight',
+      status: 'success',
+      metadata: { date: dateStr }
+    });
+  } catch (err) {
+    await logAiRequest({
+      userId,
+      requestType: 'daily_insight',
+      status: 'error',
+      metadata: { date: dateStr }
+    });
+    throw err;
+  }
 
   // 4. Save to DB
   insight = new DailyInsight({

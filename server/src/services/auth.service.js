@@ -52,10 +52,13 @@ function generateJWT(user) {
  */
 async function findOrCreateUser(googleProfile) {
   let user = await User.findOne({ google_id: googleProfile.googleId });
+  const now = new Date();
 
   if (user) {
     user.name = googleProfile.name;
     user.avatar_url = googleProfile.avatarUrl;
+    user.last_login_at = now;
+    user.last_active_at = now;
     await user.save();
     return user;
   }
@@ -64,7 +67,9 @@ async function findOrCreateUser(googleProfile) {
     google_id: googleProfile.googleId,
     email: googleProfile.email,
     name: googleProfile.name,
-    avatar_url: googleProfile.avatarUrl
+    avatar_url: googleProfile.avatarUrl,
+    last_login_at: now,
+    last_active_at: now
   });
 
   return user;

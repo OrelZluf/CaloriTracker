@@ -590,13 +590,17 @@ ${NUTRITION_ADVISOR_PROMPT}`;
     if (parsed && typeof parsed.reply === 'string') {
       return {
         reply: parsed.reply,
-        suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : []
+        suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
+        used_fallback: false
       };
     }
   } catch (err) {
     // Graceful fallback when GEMINI_API_KEY is absent or quota/network fails
   }
-  return buildFallbackNutritionAdvisor(message, context);
+  return {
+    ...buildFallbackNutritionAdvisor(message, context),
+    used_fallback: true
+  };
 }
 
 module.exports = {
