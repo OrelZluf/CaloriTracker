@@ -8,6 +8,7 @@ import { ThemeService } from '../../core/services/theme.service';
 import { WeightLog, WeightCoachSummary } from '../../shared/models/weight.model';
 import { AppleHealthService, APPLE_WATCH_ONE_TAP_PRESETS, AppleWatchPresetWorkout } from '../../core/services/apple-health.service';
 import { Activity } from '../../shared/models/activity.model';
+import { NotificationService } from '../../core/services/notification.service';
 
 @Component({
   selector: 'app-profile',
@@ -18,6 +19,7 @@ import { Activity } from '../../shared/models/activity.model';
 export class Profile implements OnInit {
   readonly authService = inject(AuthService);
   readonly themeService = inject(ThemeService);
+  readonly notificationService = inject(NotificationService);
   private readonly weightService = inject(WeightService);
   private readonly appleHealthService = inject(AppleHealthService);
 
@@ -32,6 +34,13 @@ export class Profile implements OnInit {
   readonly formGender = signal<'male' | 'female'>('male');
   
   readonly saved = signal(false);
+
+  // Meal Reminders & Push Notifications state
+  readonly reminderEnabled = signal<boolean>(true);
+  readonly reminderTime = signal<string>('20:00');
+  readonly isSavingReminder = signal<boolean>(false);
+  readonly reminderToast = signal<string | null>(null);
+  readonly reminderError = signal<string | null>(null);
 
   // Weight Trend & Dynamic TDEE Coach state
   readonly weightLogs = signal<WeightLog[]>([]);
@@ -98,6 +107,48 @@ export class Profile implements OnInit {
   ngOnInit(): void {
     this.loadWeightData();
     this.loadAppleWatchStatus();
+    const s = this.notificationService.settings();
+    this.reminderEnabled.set(s.reminder_enabled);
+    this.reminderTime.set(s.reminder_time || '20:00');
+  }
+
+  saveReminderSettings(): void {
+    this.isSavingReminder.set(true);
+    this.reminderError.set(null);
+    this.reminderToast.set(null);
+
+    this.notificationService
+      .updateReminderSettings({
+        reminder_enabled: this.reminderEnabled(),
+        reminder_time: this.reminderTime()
+      })
+      .subscribe({
+        next: res => {
+          this.isSavingReminder.set(false);
+          if (res?.success && res.data) {
+            this.notificationService.settings.update(curr => ({
+              ...curr,
+              reminder_enabled: res.data.reminder_enabled,
+              reminder_time: res.data.reminder_time,
+              reminder_timezone_offset: res.data.reminder_timezone_offset
+            }));
+            this.reminderToast.set('✅ הגדרות תזכורת הארוחות נשמרו!');
+            setTimeout(() => this.reminderToast.set(null), 2500);
+          }
+        },
+        error: err => {
+          this.isSavingReminder.set(false);
+          this.reminderError.set(err?.error?.message || 'שגיאה בשמירת הגדרות התזכורת.');
+        }
+      });
+  }
+
+  async toggleWebPush(): Promise<void> {
+    if (this.notificationService.isPushSubscribed()) {
+      await this.notificationService.disableWebPush();
+    } else {
+      await this.notificationService.enableWebPush();
+    }
   }
 
   loadAppleWatchStatus(): void {

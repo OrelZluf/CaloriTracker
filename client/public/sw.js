@@ -1,4 +1,4 @@
-const CACHE_NAME = 'caloritrack-pwa-v1';
+const CACHE_NAME = 'caloritrack-pwa-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -43,5 +43,58 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() => caches.match(request).then((cached) => cached || caches.match('/index.html')))
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'CaloriTrack',
+    body: 'אל תשכח לתעד את הארוחות שלך היום!',
+    url: '/add-meal',
+    tag: 'caloritrack-notification'
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icons/icon-192.svg',
+      badge: '/icons/icon-192.svg',
+      dir: 'rtl',
+      lang: 'he',
+      tag: payload.tag || 'caloritrack-notification',
+      data: { url: payload.url || '/dashboard' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(targetUrl).catch(() => client);
+          }
+          return client;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return null;
+    })
   );
 });

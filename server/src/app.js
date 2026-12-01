@@ -70,6 +70,7 @@ const waterRoutes = require('./routes/water.routes');
 const advisorRoutes = require('./routes/advisor.routes');
 const appleHealthRoutes = require('./routes/apple-health.routes');
 const adminRoutes = require('./routes/admin.routes');
+const notificationsRoutes = require('./routes/notifications.routes');
 
 app.use('/api/auth', ensureDatabaseConnection, authRoutes);
 app.use('/api/dashboard', ensureDatabaseConnection, dashboardRoutes);
@@ -81,6 +82,7 @@ app.use('/api/water', ensureDatabaseConnection, waterRoutes);
 app.use('/api/advisor', ensureDatabaseConnection, advisorRoutes);
 app.use('/api/apple-health', ensureDatabaseConnection, appleHealthRoutes);
 app.use('/api/admin', ensureDatabaseConnection, adminRoutes);
+app.use('/api/notifications', ensureDatabaseConnection, notificationsRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

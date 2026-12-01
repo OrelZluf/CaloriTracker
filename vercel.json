@@ -19,5 +19,11 @@
       "source": "/api/(.*)",
       "destination": "/api/index.js"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/notifications/cron/daily-reminders",
+      "schedule": "0 18 * * *"
+    }
   ]
 }

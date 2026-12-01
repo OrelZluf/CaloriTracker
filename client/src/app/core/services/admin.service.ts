@@ -8,6 +8,12 @@ import {
   AdminUserMealsData,
   AdminUsersData
 } from '../../shared/models/admin.model';
+import {
+  AdminNotificationHistoryItem,
+  AdminNotificationSendPayload,
+  AdminNotificationSendResult,
+  AdminReminderTriggerResult
+} from '../../shared/models/notification.model';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -80,5 +86,34 @@ export class AdminService {
       `${this.baseUrl}/users/${encodeURIComponent(userId)}/meals`,
       { params }
     );
+  }
+
+  sendNotification(
+    payload: AdminNotificationSendPayload
+  ): Observable<ApiResponse<AdminNotificationSendResult>> {
+    return this.http.post<ApiResponse<AdminNotificationSendResult>>(
+      `${this.baseUrl}/notifications/send`,
+      payload
+    );
+  }
+
+  triggerMealReminders(
+    force = true
+  ): Observable<ApiResponse<AdminReminderTriggerResult>> {
+    return this.http.post<ApiResponse<AdminReminderTriggerResult>>(
+      `${this.baseUrl}/notifications/trigger-reminders`,
+      { force }
+    );
+  }
+
+  getNotificationHistory(
+    limit = 15
+  ): Observable<
+    ApiResponse<{ history: AdminNotificationHistoryItem[]; push_configured: boolean }>
+  > {
+    const params = new HttpParams().set('limit', String(limit));
+    return this.http.get<
+      ApiResponse<{ history: AdminNotificationHistoryItem[]; push_configured: boolean }>
+    >(`${this.baseUrl}/notifications/history`, { params });
   }
 }
