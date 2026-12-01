@@ -13,6 +13,12 @@ import {
   PaginationMeta
 } from '../../shared/models/admin.model';
 import { MEAL_TYPE_LABELS, Meal, MealType } from '../../shared/models/meal.model';
+import {
+  AdminNotificationAudience,
+  AdminNotificationHistoryItem
+} from '../../shared/models/notification.model';
+
+type AdminTab = 'users' | 'notifications';
 
 @Component({
   selector: 'app-admin-panel',
@@ -24,6 +30,8 @@ import { MEAL_TYPE_LABELS, Meal, MealType } from '../../shared/models/meal.model
 export class AdminPanel implements OnInit, OnDestroy {
   private readonly adminService = inject(AdminService);
   private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly activeTab = signal<AdminTab>('users');
 
   // Users directory state
   readonly overview = signal<AdminOverview | null>(null);
@@ -53,6 +61,49 @@ export class AdminPanel implements OnInit, OnDestroy {
   readonly isLoadingMoreMeals = signal(false);
   readonly expandedMealIds = signal<Set<string>>(new Set());
   readonly showRecentAiLogs = signal(false);
+
+  // Admin Notifications & Meal Reminders state
+  readonly notifAudience = signal<AdminNotificationAudience>('all');
+  readonly notifTargetUserId = signal<string>('');
+  readonly notifTargetUserName = signal<string>('');
+  readonly notifTitle = signal('');
+  readonly notifBody = signal('');
+  readonly notifActionUrl = signal('/add-meal');
+  readonly isSendingNotif = signal(false);
+  readonly isTriggeringReminders = signal(false);
+  readonly notifFeedback = signal<string | null>(null);
+  readonly notifError = signal<string | null>(null);
+  readonly notifHistory = signal<AdminNotificationHistoryItem[]>([]);
+  readonly isLoadingNotifHistory = signal(false);
+  readonly serverPushConfigured = signal<boolean | null>(null);
+
+  readonly notifActionOptions = [
+    { value: '/add-meal', label: '🍽️ הוספת ארוחה (/add-meal)' },
+    { value: '/dashboard', label: '🏠 דשבורד (/dashboard)' },
+    { value: '/history', label: '📋 היסטוריה (/history)' },
+    { value: '/profile', label: '👤 פרופיל (/profile)' }
+  ];
+
+  readonly notifPresets = [
+    {
+      label: '🍽️ תזכורת תיעוד ארוחות',
+      title: '🍽️ אל תשכח לתעד את הארוחות שלך היום!',
+      body: 'שמירה על יומן מעודכן עוזרת להגיע ליעד שלך. קח 10 שניות להוסיף את הארוחה האחרונה!',
+      action_url: '/add-meal'
+    },
+    {
+      label: '🔥 שמירה על רצף',
+      title: '🔥 אל תשבור את הרצף שלך!',
+      body: 'הוסף ארוחה אחת היום ב-CaloriTrack כדי לשמור על הרצף היומי שלך פעיל.',
+      action_url: '/add-meal'
+    },
+    {
+      label: '✨ עדכון חדש באפליקציה',
+      title: '✨ שדרוג חדש ב-CaloriTrack!',
+      body: 'הוספנו שיפורים חדשים באפליקציה. היכנס לדשבורד וגלה מה חדש!',
+      action_url: '/dashboard'
+    }
+  ];
 
   // Constants for templates
   readonly aiTypeOrder = AI_REQUEST_TYPE_ORDER;
@@ -334,6 +385,132 @@ export class AdminPanel implements OnInit, OnDestroy {
       month: '2-digit',
       year: 'numeric'
     });
+  }
+
+  switchTab(tab: AdminTab): void {
+    this.activeTab.set(tab);
+    this.selectedUserId.set(null);
+    this.userDetail.set(null);
+    if (tab === 'notifications') {
+      this.loadNotificationHistory();
+    }
+  }
+
+  openDirectNotificationForUser(userId: string, userName: string): void {
+    this.selectedUserId.set(null);
+    this.userDetail.set(null);
+    this.activeTab.set('notifications');
+    this.notifAudience.set('single');
+    this.notifTargetUserId.set(userId);
+    this.notifTargetUserName.set(userName);
+    this.notifFeedback.set(null);
+    this.notifError.set(null);
+    this.loadNotificationHistory();
+  }
+
+  applyNotifPreset(preset: { title: string; body: string; action_url: string }): void {
+    this.notifTitle.set(preset.title);
+    this.notifBody.set(preset.body);
+    this.notifActionUrl.set(preset.action_url);
+  }
+
+  loadNotificationHistory(): void {
+    this.isLoadingNotifHistory.set(true);
+    this.adminService.getNotificationHistory(20).subscribe({
+      next: res => {
+        this.isLoadingNotifHistory.set(false);
+        if (res?.success && res.data) {
+          this.notifHistory.set(res.data.history || []);
+          this.serverPushConfigured.set(res.data.push_configured);
+        }
+      },
+      error: () => {
+        this.isLoadingNotifHistory.set(false);
+      }
+    });
+  }
+
+  sendAdminNotification(): void {
+    const title = this.notifTitle().trim();
+    const body = this.notifBody().trim();
+    const audience = this.notifAudience();
+    const targetUserId = audience === 'single' ? this.notifTargetUserId() : null;
+
+    if (!title || !body) {
+      this.notifError.set('יש למלא כותרת ותוכן להתראה.');
+      return;
+    }
+    if (audience === 'single' && !targetUserId) {
+      this.notifError.set('יש לבחור משתמש יעד.');
+      return;
+    }
+
+    this.isSendingNotif.set(true);
+    this.notifError.set(null);
+    this.notifFeedback.set(null);
+
+    this.adminService
+      .sendNotification({
+        audience,
+        target_user_id: targetUserId,
+        title,
+        body,
+        action_url: this.notifActionUrl()
+      })
+      .subscribe({
+        next: res => {
+          this.isSendingNotif.set(false);
+          if (res?.success && res.data) {
+            const d = res.data;
+            const pushSummary = d.push_configured
+              ? ` • ${d.push_sent}/${d.push_attempted} התראות Push`
+              : ' (Push טרם מוגדר בשרת — נשלחו התראות בתוך האפליקציה)';
+            this.notifFeedback.set(
+              `✅ נשלח ל-${d.recipients_count} משתמשים${pushSummary}`
+            );
+            this.notifTitle.set('');
+            this.notifBody.set('');
+            this.loadNotificationHistory();
+          } else {
+            this.notifError.set(res?.message || 'שגיאה בשליחת ההתראה.');
+          }
+        },
+        error: err => {
+          this.isSendingNotif.set(false);
+          this.notifError.set(err?.error?.message || 'שגיאה בשליחת ההתראה.');
+        }
+      });
+  }
+
+  triggerSmartReminders(): void {
+    this.isTriggeringReminders.set(true);
+    this.notifError.set(null);
+    this.notifFeedback.set(null);
+
+    this.adminService.triggerMealReminders(true).subscribe({
+      next: res => {
+        this.isTriggeringReminders.set(false);
+        if (res?.success && res.data) {
+          const d = res.data;
+          this.notifFeedback.set(
+            `✅ נשלחו ${d.reminded_users} תזכורות ארוחה חכמות (דולגו ${d.skipped_already_logged} משתמשים שכבר תיעדו היום • ${d.push_sent} Push)`
+          );
+          this.loadNotificationHistory();
+        } else {
+          this.notifError.set(res?.message || 'שגיאה בהפעלת התזכורות.');
+        }
+      },
+      error: err => {
+        this.isTriggeringReminders.set(false);
+        this.notifError.set(err?.error?.message || 'שגיאה בהפעלת התזכורות.');
+      }
+    });
+  }
+
+  getNotifHistoryTypeLabel(type: string): string {
+    if (type === 'meal_reminder') return '🍽️ תזכורת ארוחה';
+    if (type === 'admin_direct') return '📩 אישית למשתמש';
+    return '📢 שידור לכלל המשתמשים';
   }
 
   formatRelativeTime(iso?: string | null): string {

@@ -7,6 +7,7 @@
         @if (activeStreak() > 0) {
           <span class="streak-badge" title="ימי תיעוד ברצף">🔥 {{ activeStreak() }} ימים</span>
         }
+        <app-notification-bell class="mobile-only" />
       </div>
       <p class="date-text">{{ todayFormatted() }}</p>
     </div>
@@ -34,6 +35,38 @@
       }
     </div>
   </header>
+
+  <!-- Unread In-App Notification / Reminder Banner -->
+  @if (latestUnreadNotification(); as unread) {
+    <section class="pwa-install-banner card" id="unread-notification-banner" style="border: 1px solid rgba(16, 185, 129, 0.4);">
+      <div class="pwa-banner-top">
+        <div class="pwa-banner-info">
+          <span class="pwa-banner-icon">{{ unread.type === 'meal_reminder' ? '🍽️' : '📢' }}</span>
+          <div class="pwa-banner-text">
+            <h3 class="pwa-banner-title">{{ unread.title }}</h3>
+            <p class="pwa-banner-subtitle">{{ unread.body }}</p>
+          </div>
+        </div>
+        <div class="pwa-banner-actions">
+          <button
+            type="button"
+            class="pwa-install-btn"
+            (click)="openUnreadBannerNotification(unread)"
+          >
+            {{ unread.action_url === '/add-meal' ? 'הוסף ארוחה' : 'פתח' }}
+          </button>
+          <button
+            type="button"
+            class="pwa-dismiss-btn"
+            (click)="dismissUnreadBannerNotification(unread)"
+            title="סמן כנקרא"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+    </section>
+  }
 
   <!-- PWA Add to Home Screen Recommendation Banner -->
   @if (showPwaBanner()) {

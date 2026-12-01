@@ -71,6 +71,22 @@ const userSchema = new mongoose.Schema({
   last_active_at: {
     type: Date,
     default: null
+  },
+  reminder_enabled: {
+    type: Boolean,
+    default: true
+  },
+  reminder_time: {
+    type: String,
+    default: '20:00'
+  },
+  reminder_timezone_offset: {
+    type: Number,
+    default: -120
+  },
+  last_reminder_sent_date: {
+    type: String,
+    default: null
   }
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }

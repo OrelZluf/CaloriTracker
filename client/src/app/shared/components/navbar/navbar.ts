@@ -5,12 +5,13 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { ActionSheet, ActionSheetOption } from '../action-sheet/action-sheet';
 import { ProUpgradeModal } from '../pro-upgrade-modal/pro-upgrade-modal';
+import { NotificationBell } from '../notification-bell/notification-bell';
 import { ViewDateService } from '../../../core/services/view-date.service';
 
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, ActionSheet, ProUpgradeModal],
+  imports: [CommonModule, RouterLink, RouterLinkActive, ActionSheet, ProUpgradeModal, NotificationBell],
   templateUrl: './navbar.html',
   styleUrl: './navbar.css',
 })

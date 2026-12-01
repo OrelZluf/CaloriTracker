@@ -444,6 +444,103 @@
       </div>
     </div>
 
+    <!-- Meal Reminders & Push Notifications Section -->
+    <div class="weight-coach-section" id="meal-reminders-section">
+      <div class="setting-card card">
+        <div class="setting-header">
+          <span class="setting-icon">🔔</span>
+          <div class="setting-info">
+            <span class="setting-label">תזכורות יומיות לתיעוד ארוחות</span>
+            <span class="setting-value">
+              {{ reminderEnabled() ? 'פעיל • שעה ' + reminderTime() : 'כבוי' }}
+            </span>
+          </div>
+        </div>
+
+        <p style="margin: 8px 0 12px; font-size: 0.84rem; color: var(--text-secondary, #94a3b8); line-height: 1.5;">
+          קבל תזכורת חכמה אם עדיין לא תיעדת ארוחות באותו היום (אם כבר תיעדת — לא נשלח תזכורת).
+        </p>
+
+        @if (reminderToast()) {
+          <div class="saved-toast" id="reminder-saved-toast">{{ reminderToast() }}</div>
+        }
+        @if (reminderError()) {
+          <div class="weight-error-banner">{{ reminderError() }}</div>
+        }
+
+        <div class="weight-log-form" style="display: flex; flex-direction: column; gap: 12px;">
+          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.92rem; font-weight: 600;">
+            <input
+              type="checkbox"
+              id="reminder-enabled-checkbox"
+              [ngModel]="reminderEnabled()"
+              (ngModelChange)="reminderEnabled.set($event)"
+              style="width: 18px; height: 18px; accent-color: var(--primary-500);"
+            />
+            <span>שלח לי תזכורת יומית אם שכחתי למלא ארוחות</span>
+          </label>
+
+          <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 160px;">
+              <label style="display: block; font-size: 0.82rem; margin-bottom: 4px;">שעת תזכורת מועדפת</label>
+              <input
+                type="time"
+                id="reminder-time-input"
+                class="input-field"
+                [disabled]="!reminderEnabled()"
+                [ngModel]="reminderTime()"
+                (ngModelChange)="reminderTime.set($event)"
+              />
+            </div>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              id="reminder-save-btn"
+              [disabled]="isSavingReminder()"
+              (click)="saveReminderSettings()"
+            >
+              {{ isSavingReminder() ? 'שומר...' : '💾 שמור הגדרות' }}
+            </button>
+          </div>
+        </div>
+
+        <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <strong style="font-size: 0.88rem;">📲 התראות Push בדפדפן / בנייד</strong>
+              <p style="margin: 2px 0 0; font-size: 0.78rem; color: var(--text-muted, #64748b);">
+                מאפשר קבלת התראות גם כשהאפליקציה סגורה (באייפון נדרש להוסיף למסך הבית).
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm"
+              id="push-toggle-btn"
+              [class.btn-secondary]="notificationService.isPushSubscribed()"
+              [class.btn-primary]="!notificationService.isPushSubscribed()"
+              [disabled]="notificationService.isPushBusy()"
+              (click)="toggleWebPush()"
+            >
+              @if (notificationService.isPushBusy()) {
+                מעדכן...
+              } @else if (notificationService.isPushSubscribed()) {
+                🔕 כבה התראות Push
+              } @else {
+                🔔 הפעל התראות Push
+              }
+            </button>
+          </div>
+
+          @if (notificationService.pushStatusMessage(); as msg) {
+            <div class="saved-toast">{{ msg }}</div>
+          }
+          @if (notificationService.pushErrorMessage(); as err) {
+            <div class="weight-error-banner">{{ err }}</div>
+          }
+        </div>
+      </div>
+    </div>
+
     <!-- Logout -->
     <div class="logout-section">
       <button class="btn btn-danger logout-btn" (click)="logout()">

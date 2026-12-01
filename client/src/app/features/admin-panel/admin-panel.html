@@ -6,20 +6,248 @@
     <header class="admin-header">
       <div class="admin-header-text">
         <span class="admin-badge">🛡️ אזור מנהל בלבד</span>
-        <h1 class="page-title">ניהול משתמשים ושימוש ב-AI</h1>
-        <p class="admin-subtitle">צפייה בכל המשתמשים הרשומים, חיפוש, רצפים, ארוחות, התחברות אחרונה ובקשות למודל AI</p>
+        <h1 class="page-title">ניהול משתמשים, AI והתראות</h1>
+        <p class="admin-subtitle">צפייה במשתמשים הרשומים, רצפים, ארוחות, בקשות AI ושליחת תזכורות והתראות</p>
       </div>
-      <button
-        type="button"
-        class="btn btn-secondary btn-sm refresh-btn"
-        id="admin-refresh-btn"
-        [disabled]="isLoadingList()"
-        (click)="loadUsers()"
-      >
-        <span>🔄</span>
-        <span>רענן</span>
-      </button>
+      <div class="admin-header-actions">
+        <div class="admin-tabs">
+          <button
+            type="button"
+            class="admin-tab-btn"
+            id="admin-tab-users"
+            [class.active]="activeTab() === 'users'"
+            (click)="switchTab('users')"
+          >
+            👥 משתמשים
+          </button>
+          <button
+            type="button"
+            class="admin-tab-btn"
+            id="admin-tab-notifications"
+            [class.active]="activeTab() === 'notifications'"
+            (click)="switchTab('notifications')"
+          >
+            📢 התראות ותזכורות
+          </button>
+        </div>
+        @if (activeTab() === 'users') {
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm refresh-btn"
+            id="admin-refresh-btn"
+            [disabled]="isLoadingList()"
+            (click)="loadUsers()"
+          >
+            <span>🔄</span>
+            <span>רענן</span>
+          </button>
+        }
+      </div>
     </header>
+
+    @if (activeTab() === 'notifications') {
+      <!-- ========================== -->
+      <!-- ADMIN NOTIFICATIONS VIEW   -->
+      <!-- ========================== -->
+      <section class="notif-admin-stack" id="admin-notifications-section">
+        @if (notifFeedback()) {
+          <div class="notif-success-banner card" id="admin-notif-feedback">{{ notifFeedback() }}</div>
+        }
+        @if (notifError()) {
+          <div class="error-banner card" id="admin-notif-error">
+            <span>⚠️ {{ notifError() }}</span>
+          </div>
+        }
+
+        <!-- Smart Meal Reminders Trigger Card -->
+        <div class="card notif-composer-card">
+          <div class="section-head">
+            <div>
+              <h3>🍽️ תזכורת יומית חכמה למילוי ארוחות</h3>
+              <p class="section-desc">
+                שולח תזכורת מותאמת אישית (כולל מספר ימי הרצף) רק למשתמשים שטרם תיעדו ארוחה היום ושלא כיבו תזכורות.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              id="admin-trigger-reminders-btn"
+              [disabled]="isTriggeringReminders()"
+              (click)="triggerSmartReminders()"
+            >
+              {{ isTriggeringReminders() ? 'שולח תזכורות...' : '⚡ הפעל תזכורות ארוחה עכשיו' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Custom Broadcast / Targeted Notification Composer -->
+        <div class="card notif-composer-card">
+          <div class="section-head">
+            <div>
+              <h3>📢 שליחת התראת מנהל</h3>
+              <p class="section-desc">
+                ההתראה תופיע לכל הנמענים בתיבת ההתראות באפליקציה וגם כהתראת Push למכשירים שנרשמו.
+              </p>
+            </div>
+            @if (serverPushConfigured() !== null) {
+              <span class="push-status-chip" [class.push-ok]="serverPushConfigured()">
+                {{ serverPushConfigured() ? '🟢 Web Push פעיל בשרת' : '🟡 In-App פעיל (VAPID טרם הוגדר)' }}
+              </span>
+            }
+          </div>
+
+          <!-- Audience Selector -->
+          <div class="audience-row">
+            <button
+              type="button"
+              class="audience-btn"
+              [class.active]="notifAudience() === 'all'"
+              (click)="notifAudience.set('all')"
+            >
+              👥 לכל המשתמשים
+            </button>
+            <button
+              type="button"
+              class="audience-btn"
+              [class.active]="notifAudience() === 'no_meals_today'"
+              (click)="notifAudience.set('no_meals_today')"
+            >
+              🍽️ למי שלא תיעד היום
+            </button>
+            <button
+              type="button"
+              class="audience-btn"
+              [class.active]="notifAudience() === 'single'"
+              (click)="notifAudience.set('single')"
+            >
+              👤 למשתמש ספציפי
+            </button>
+          </div>
+
+          @if (notifAudience() === 'single') {
+            <div class="composer-field">
+              <label for="admin-notif-user-select">בחר משתמש יעד</label>
+              <select
+                id="admin-notif-user-select"
+                class="input-field"
+                [ngModel]="notifTargetUserId()"
+                (ngModelChange)="notifTargetUserId.set($event)"
+              >
+                <option value="">-- בחר משתמש --</option>
+                @for (u of users(); track u.id) {
+                  <option [value]="u.id">{{ u.name }} ({{ u.email }})</option>
+                }
+              </select>
+            </div>
+          }
+
+          <!-- Quick Presets -->
+          <div class="presets-row">
+            <span class="presets-label">תבניות מהירות:</span>
+            @for (preset of notifPresets; track preset.label) {
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm preset-chip"
+                (click)="applyNotifPreset(preset)"
+              >
+                {{ preset.label }}
+              </button>
+            }
+          </div>
+
+          <div class="composer-field">
+            <label for="admin-notif-title">כותרת ההתראה</label>
+            <input
+              type="text"
+              id="admin-notif-title"
+              class="input-field"
+              maxlength="140"
+              placeholder="לדוגמה: 🍽️ אל תשכח לתעד את ארוחת הערב!"
+              [ngModel]="notifTitle()"
+              (ngModelChange)="notifTitle.set($event)"
+            />
+          </div>
+
+          <div class="composer-field">
+            <label for="admin-notif-body">תוכן ההודעה</label>
+            <textarea
+              id="admin-notif-body"
+              class="input-field composer-textarea"
+              rows="3"
+              maxlength="600"
+              placeholder="כתוב כאן את ההודעה למשתמשים..."
+              [ngModel]="notifBody()"
+              (ngModelChange)="notifBody.set($event)"
+            ></textarea>
+          </div>
+
+          <div class="composer-bottom-row">
+            <div class="composer-field" style="flex: 1; min-width: 200px;">
+              <label for="admin-notif-url">עמוד יעד בלחיצה על ההתראה</label>
+              <select
+                id="admin-notif-url"
+                class="input-field"
+                [ngModel]="notifActionUrl()"
+                (ngModelChange)="notifActionUrl.set($event)"
+              >
+                @for (opt of notifActionOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-primary send-notif-btn"
+              id="admin-send-notif-btn"
+              [disabled]="isSendingNotif()"
+              (click)="sendAdminNotification()"
+            >
+              {{ isSendingNotif() ? 'שולח...' : '📤 שלח התראה עכשיו' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Sent Notifications History -->
+        <div class="card notif-composer-card">
+          <div class="section-head">
+            <h3>📜 היסטוריית התראות שנשלחו</h3>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [disabled]="isLoadingNotifHistory()"
+              (click)="loadNotificationHistory()"
+            >
+              🔄 רענן
+            </button>
+          </div>
+
+          @if (isLoadingNotifHistory()) {
+            <p class="section-desc">טוען היסטוריה...</p>
+          } @else if (notifHistory().length === 0) {
+            <p class="section-desc">טרם נשלחו התראות.</p>
+          } @else {
+            <div class="notif-history-list">
+              @for (item of notifHistory(); track item.batch_id) {
+                <div class="notif-history-item">
+                  <div class="notif-history-top">
+                    <span class="notif-history-badge">{{ getNotifHistoryTypeLabel(item.type) }}</span>
+                    <span class="notif-history-time">{{ formatDateTime(item.created_at) }}</span>
+                  </div>
+                  <strong class="notif-history-title">{{ item.title }}</strong>
+                  <p class="notif-history-body">{{ item.body }}</p>
+                  <div class="notif-history-stats">
+                    <span>👥 נשלח ל-{{ item.recipients_count }} משתמשים</span>
+                    <span>•</span>
+                    <span>👁️ נקרא על ידי {{ item.read_count }}</span>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    } @else {
 
     <!-- Overview KPI Cards -->
     @if (overview(); as ov) {
@@ -201,6 +429,7 @@
         </div>
       }
     }
+    }
   } @else {
     <!-- ========================== -->
     <!-- USER DETAIL VIEW           -->
@@ -216,16 +445,28 @@
         <span>חזרה לרשימת המשתמשים</span>
       </button>
 
-      @if (selectedUserId(); as uid) {
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm"
-          [disabled]="isLoadingDetail()"
-          (click)="loadUserDetail(uid)"
-        >
-          🔄 רענן נתונים
-        </button>
-      }
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        @if (userDetail(); as detail) {
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            id="admin-notify-single-user-btn"
+            (click)="openDirectNotificationForUser(detail.user.id, detail.user.name)"
+          >
+            📢 שלח התראה למשתמש
+          </button>
+        }
+        @if (selectedUserId(); as uid) {
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            [disabled]="isLoadingDetail()"
+            (click)="loadUserDetail(uid)"
+          >
+            🔄 רענן נתונים
+          </button>
+        }
+      </div>
     </div>
 
     @if (isLoadingDetail()) {

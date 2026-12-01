@@ -17,6 +17,9 @@ import { WaterService, WaterSummary } from '../../core/services/water.service';
 import { AppleHealthService, APPLE_WATCH_ONE_TAP_PRESETS, AppleWatchPresetWorkout } from '../../core/services/apple-health.service';
 import { ViewDateService } from '../../core/services/view-date.service';
 import { COMMON_ACTIVITIES } from '../../shared/models/activity.model';
+import { NotificationBell } from '../../shared/components/notification-bell/notification-bell';
+import { NotificationService } from '../../core/services/notification.service';
+import { AppNotification } from '../../shared/models/notification.model';
 
 type TabType = 'daily' | 'weekly' | 'monthly';
 type MealSlotFilter = 'all' | 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -24,7 +27,7 @@ type MealSlotFilter = 'all' | 'breakfast' | 'lunch' | 'dinner' | 'snack';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, RouterLink, ActionSheet, ProfileSetupModal, DailyInsightModal, NutritionAdvisorModal],
+  imports: [CommonModule, FormsModule, RouterModule, RouterLink, ActionSheet, ProfileSetupModal, DailyInsightModal, NutritionAdvisorModal, NotificationBell],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -38,6 +41,20 @@ export class Dashboard implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly viewDate = inject(ViewDateService);
+  readonly notificationService = inject(NotificationService);
+
+  readonly latestUnreadNotification = this.notificationService.latestUnread;
+
+  openUnreadBannerNotification(notif: AppNotification): void {
+    this.notificationService.markAsRead(notif.id);
+    if (notif.action_url && notif.action_url.startsWith('/')) {
+      this.router.navigateByUrl(notif.action_url);
+    }
+  }
+
+  dismissUnreadBannerNotification(notif: AppNotification): void {
+    this.notificationService.markAsRead(notif.id);
+  }
 
   readonly activeTab = signal<TabType>('daily');
   readonly selectedDate = signal<string>(this.toLocalDateStr(new Date()));
