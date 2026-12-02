@@ -2,14 +2,18 @@
   <!-- Header -->
   <header class="dash-header">
     <div class="greeting-section">
-      <div class="greeting-row">
-        <h1 class="greeting">{{ greeting() }}, <span class="username">{{ username() }}</span> 👋</h1>
-        @if (activeStreak() > 0) {
-          <span class="streak-badge" title="ימי תיעוד ברצף">🔥 {{ activeStreak() }} ימים</span>
-        }
-        <app-notification-bell class="mobile-only" />
+      <div class="greeting-top-bar">
+        <div class="greeting-text-col">
+          <div class="greeting-row">
+            <h1 class="greeting">{{ greeting() }}, <span class="username">{{ username() }}</span> 👋</h1>
+            @if (activeStreak() > 0) {
+              <span class="streak-badge" title="ימי תיעוד ברצף">🔥 {{ activeStreak() }} ימים</span>
+            }
+          </div>
+          <p class="date-text">{{ todayFormatted() }}</p>
+        </div>
+        <app-notification-bell class="mobile-only mobile-header-bell" />
       </div>
-      <p class="date-text">{{ todayFormatted() }}</p>
     </div>
 
     <div class="header-actions">

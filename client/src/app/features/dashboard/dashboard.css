@@ -12,14 +12,32 @@
   margin-bottom: var(--space-lg);
 }
 
+.greeting-section {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.greeting-top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.greeting-text-col {
+  min-width: 0;
+  flex: 1;
+}
+
 .greeting-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.greeting { font-size: 1.5rem; font-weight: 700; margin: 0; }
+.greeting { font-size: 1.5rem; font-weight: 700; margin: 0; line-height: 1.3; }
 .username { color: var(--primary-400); }
 .date-text { color: var(--text-muted); font-size: 0.85rem; margin-top: 4px; }
 
@@ -977,6 +995,10 @@
     width: 100%;
     max-width: 100%;
     overflow-x: hidden;
+  }
+  .greeting-section {
+    width: 100%;
+    flex-basis: 100%;
   }
   .bento-hero {
     grid-template-columns: 1fr;
