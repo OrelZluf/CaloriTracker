@@ -20,6 +20,7 @@ export interface ReminderSettings {
   reminder_timezone_offset: number;
   push_subscribed_count: number;
   vapid_configured: boolean;
+  vapid_public_key?: string | null;
 }
 
 export interface NotificationsPayload {

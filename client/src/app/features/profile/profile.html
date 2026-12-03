@@ -512,23 +512,36 @@
                 מאפשר קבלת התראות גם כשהאפליקציה סגורה (באייפון נדרש להוסיף למסך הבית).
               </p>
             </div>
-            <button
-              type="button"
-              class="btn btn-sm"
-              id="push-toggle-btn"
-              [class.btn-secondary]="notificationService.isPushSubscribed()"
-              [class.btn-primary]="!notificationService.isPushSubscribed()"
-              [disabled]="notificationService.isPushBusy()"
-              (click)="toggleWebPush()"
-            >
-              @if (notificationService.isPushBusy()) {
-                מעדכן...
-              } @else if (notificationService.isPushSubscribed()) {
-                🔕 כבה התראות Push
-              } @else {
-                🔔 הפעל התראות Push
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              @if (notificationService.isPushSubscribed()) {
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  id="push-test-btn"
+                  [disabled]="notificationService.isTestingPush()"
+                  (click)="notificationService.sendTestPush()"
+                >
+                  {{ notificationService.isTestingPush() ? 'שולח...' : '📲 שלח התראת בדיקה' }}
+                </button>
               }
-            </button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                id="push-toggle-btn"
+                [class.btn-secondary]="notificationService.isPushSubscribed()"
+                [class.btn-primary]="!notificationService.isPushSubscribed()"
+                [disabled]="notificationService.isPushBusy()"
+                (click)="toggleWebPush()"
+              >
+                @if (notificationService.isPushBusy()) {
+                  מעדכן...
+                } @else if (notificationService.isPushSubscribed()) {
+                  🔕 כבה התראות Push
+                } @else {
+                  🔔 הפעל התראות Push
+                }
+              </button>
+            </div>
           </div>
 
           @if (notificationService.pushStatusMessage(); as msg) {

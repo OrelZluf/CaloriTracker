@@ -9,6 +9,7 @@ const {
   getVapidConfig,
   savePushSubscription,
   removePushSubscription,
+  deliverNotificationToUsers,
   runDailyMealReminders
 } = require('../services/notification.service');
 
@@ -55,7 +56,8 @@ router.get('/', requireAuth, async (req, res) => {
           reminder_time: req.user.reminder_time || '20:00',
           reminder_timezone_offset: req.user.reminder_timezone_offset ?? -120,
           push_subscribed_count: pushCount,
-          vapid_configured: cfg.configured
+          vapid_configured: cfg.configured,
+          vapid_public_key: cfg.configured ? cfg.publicKey : null
         }
       }
     });
@@ -240,6 +242,36 @@ router.post('/read-all', requireAuth, async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'שגיאה בעדכון ההתראות.'
+    });
+  }
+});
+
+/**
+ * POST /api/notifications/test-push
+ * Send a test meal reminder notification (in-app + Web Push) to the authenticated user's own devices.
+ */
+router.post('/test-push', requireAuth, async (req, res) => {
+  try {
+    const result = await deliverNotificationToUsers({
+      userIds: [req.user._id],
+      type: 'meal_reminder',
+      title: '🔔 בדיקת התראת CaloriTrack',
+      body: 'מעולה! התראות ה-Push פעילות במכשיר זה. תקבל תזכורות לתיעוד ארוחות גם כשהאפליקציה סגורה!',
+      actionUrl: '/add-meal'
+    });
+
+    res.json({
+      success: true,
+      message: result.push_sent > 0
+        ? `נשלחה התראת בדיקה ל-${result.push_sent} מכשירים!`
+        : 'נשמרה התראה באפליקציה, אך לא נמצא מכשיר Push פעיל עבורך.',
+      data: result
+    });
+  } catch (error) {
+    console.error('Test push error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'שגיאה בשליחת התראת הבדיקה.'
     });
   }
 });
