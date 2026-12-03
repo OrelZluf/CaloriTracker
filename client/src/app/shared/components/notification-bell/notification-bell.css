@@ -78,15 +78,18 @@
   position: absolute;
   top: calc(100% + 10px);
   left: 0;
-  width: min(360px, calc(100vw - 24px));
+  width: 360px;
+  min-width: 300px;
+  max-width: calc(100vw - 24px);
   max-height: 440px;
   display: flex;
   flex-direction: column;
   z-index: 1000;
   padding: 0;
   overflow: hidden;
+  box-sizing: border-box;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--surface-3, rgba(255, 255, 255, 0.12));
+  border: 1px solid var(--surface-3, rgba(255, 255, 255, 0.14));
   box-shadow: var(--shadow-xl);
   background: var(--bg-secondary);
 }
@@ -266,6 +269,8 @@
     left: 12px;
     right: 12px;
     width: auto;
+    min-width: 0;
+    max-width: none;
     max-height: 70vh;
     z-index: 1000;
   }
