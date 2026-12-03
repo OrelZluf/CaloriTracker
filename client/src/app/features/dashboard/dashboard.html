@@ -72,6 +72,53 @@
     </section>
   }
 
+  <!-- 1-Tap Push Notification Opt-In Prompt -->
+  @if (notificationService.shouldPromptPushOptIn()) {
+    <section class="pwa-install-banner card" id="push-optin-banner" style="border: 1px solid rgba(59, 130, 246, 0.4);">
+      <div class="pwa-banner-top">
+        <div class="pwa-banner-info">
+          <span class="pwa-banner-icon">🔔</span>
+          <div class="pwa-banner-text">
+            <h3 class="pwa-banner-title">קבל תזכורות לתיעוד ארוחות ישירות לנייד</h3>
+            @if (notificationService.isIosNeedsHomeScreen()) {
+              <p class="pwa-banner-subtitle">באייפון: הוסף למסך הבית (שיתוף ⬆️ ← הוסף למסך הבית), פתח מהאייקון ואז אשר התראות.</p>
+            } @else {
+              <p class="pwa-banner-subtitle">אשר התראות Push כדי לקבל תזכורת יומית חכמה גם כשהאפליקציה סגורה.</p>
+            }
+          </div>
+        </div>
+        <div class="pwa-banner-actions">
+          @if (!notificationService.isIosNeedsHomeScreen()) {
+            <button
+              type="button"
+              class="pwa-install-btn"
+              id="dashboard-enable-push-btn"
+              [disabled]="notificationService.isPushBusy()"
+              (click)="notificationService.enableWebPush()"
+            >
+              {{ notificationService.isPushBusy() ? 'מפעיל...' : 'אפשר התראות' }}
+            </button>
+          }
+          <button
+            type="button"
+            class="pwa-dismiss-btn"
+            id="dashboard-dismiss-push-btn"
+            (click)="notificationService.dismissPushPrompt()"
+            title="לא עכשיו"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+      @if (notificationService.pushErrorMessage(); as pushErr) {
+        <p style="margin: 8px 0 0; font-size: 0.8rem; color: #fb7185;">{{ pushErr }}</p>
+      }
+      @if (notificationService.pushStatusMessage(); as pushOk) {
+        <p style="margin: 8px 0 0; font-size: 0.8rem; color: #34d399;">{{ pushOk }}</p>
+      }
+    </section>
+  }
+
   <!-- PWA Add to Home Screen Recommendation Banner -->
   @if (showPwaBanner()) {
     <section class="pwa-install-banner card" id="pwa-install-banner">

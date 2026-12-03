@@ -1,8 +1,10 @@
-const CACHE_NAME = 'caloritrack-pwa-v2';
+const CACHE_NAME = 'caloritrack-pwa-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
   '/icons/icon-192.svg',
   '/icons/icon-512.svg'
 ];
@@ -66,11 +68,13 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: '/icons/icon-192.svg',
-      badge: '/icons/icon-192.svg',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
       dir: 'rtl',
       lang: 'he',
+      vibrate: [150, 80, 150],
       tag: payload.tag || 'caloritrack-notification',
+      renotify: true,
       data: { url: payload.url || '/dashboard' }
     })
   );
