@@ -20,12 +20,21 @@ const allowedOrigins = [
   'http://127.0.0.1:4200',
   'https://calori-tracker-sigma.vercel.app',
 ];
-// Allow Render or Vercel deployment URL if set
+// Allow Render, Vercel, Cloud Run, or custom origins if set
 if (process.env.RENDER_EXTERNAL_URL) {
   allowedOrigins.push(process.env.RENDER_EXTERNAL_URL);
 }
 if (process.env.VERCEL_URL) {
   allowedOrigins.push(`https://${process.env.VERCEL_URL}`);
+}
+if (process.env.CLOUD_RUN_URL) {
+  allowedOrigins.push(process.env.CLOUD_RUN_URL);
+}
+if (process.env.ALLOWED_ORIGINS) {
+  process.env.ALLOWED_ORIGINS.split(',')
+    .map(o => o.trim())
+    .filter(Boolean)
+    .forEach(o => allowedOrigins.push(o));
 }
 
 app.use((req, res, next) => {
@@ -34,7 +43,13 @@ app.use((req, res, next) => {
 });
 
 app.use(cors({
-  origin: allowedOrigins,
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin) || /^https:\/\/[a-z0-9-]+\.run\.app$/i.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true
@@ -131,6 +146,12 @@ if (fs.existsSync(clientDistPath)) {
   app.use(express.static(clientDistPath));
   // SPA fallback - serve index.html for non-API routes
   app.get('*', (req, res) => {
+    if (req.path.startsWith('/api/')) {
+      return res.status(404).json({
+        success: false,
+        message: 'הנתיב המבוקש לא נמצא.'
+      });
+    }
     res.sendFile(path.join(clientDistPath, 'index.html'));
   });
 } else {
@@ -149,22 +170,19 @@ if (fs.existsSync(clientDistPath)) {
 
 const PORT = process.env.PORT || 3000;
 
-// Initialize database then start listening
-try {
-  initializeDatabase();
-  
-  // Only listen to a port if NOT running in Vercel's serverless environment
-  if (!process.env.VERCEL) {
-    app.listen(PORT, () => {
-      console.log(`CaloriTrack server running on port ${PORT}`);
-      console.log(`API available at http://localhost:${PORT}/api`);
-    });
-  }
-} catch (error) {
-  console.error('Failed to start server:', error);
-  if (!process.env.VERCEL) {
-    process.exit(1);
-  }
+// Initialize database (non-fatal on boot; ensureDatabaseConnection handles retries per request)
+Promise.resolve()
+  .then(() => initializeDatabase())
+  .catch((error) => {
+    console.error('Initial database connection attempt failed (will retry on request):', error.message);
+  });
+
+// Only listen to a port if NOT running in Vercel's serverless environment
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`CaloriTrack server running on port ${PORT}`);
+    console.log(`API available at http://0.0.0.0:${PORT}/api`);
+  });
 }
 
 module.exports = app;
